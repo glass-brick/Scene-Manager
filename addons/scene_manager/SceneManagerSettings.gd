@@ -90,6 +90,14 @@ const DEFINITIONS := [
 		"default": true,
 	},
 	{
+		"key": "use_loading_screen",
+		"setting": PREFIX + "defaults/use_loading_screen",
+		"type": TYPE_BOOL,
+		"hint": PROPERTY_HINT_NONE,
+		"hint_string": "",
+		"default": false,
+	},
+	{
 		"key": "loading_screen",
 		"setting": PREFIX + "defaults/loading_screen",
 		"type": TYPE_STRING,
@@ -112,6 +120,15 @@ const DEFINITIONS := [
 		"hint": PROPERTY_HINT_FILE,
 		"hint_string": "*.tscn",
 		"default": "",
+	},
+	{
+		"key": "multithreaded_preload",
+		"setting": PREFIX + "defaults/multithreaded_preload",
+		"type": TYPE_BOOL,
+		"hint": PROPERTY_HINT_NONE,
+		"hint_string": "",
+		"default": true,
+		"advanced": true,
 	},
 	{
 		"key": "cache_mode",
@@ -209,8 +226,6 @@ static func get_animation_player_path() -> String:
 ## The setting is a path, while the option is [code]null[/code], [code]true[/code] or a
 ## [PackedScene] — an unset path means no loading screen.
 static func _to_loading_screen(value):
-	if not value is String:
-		return value
 	if value.is_empty():
 		return null
 	var scene = load(value)

@@ -12,7 +12,7 @@ extends Node2D
 ## stalling it, optionally behind a loading screen:
 ## [codeblock]
 ## SceneManager.change_scene("res://levels/big.tscn", {
-##     "loading_screen": true,
+##     "use_loading_screen": true,
 ##     "min_loading_time": 1.0,
 ## })
 ## [/codeblock]
@@ -48,8 +48,8 @@ signal background_load_failed(path: String)
 
 const SceneTreeAdapter = preload("res://addons/scene_manager/SceneTreeAdapter.gd")
 const SceneManagerSettings = preload("res://addons/scene_manager/SceneManagerSettings.gd")
-## The loading screen used when [code]loading_screen[/code] is [code]true[/code]: a progress
-## bar centred on a transparent background.
+## The loading screen used when [code]use_loading_screen[/code] is [code]true[/code] and no
+## loading screen is set: a progress bar centred on a transparent background.
 const DEFAULT_LOADING_SCREEN = preload("res://addons/scene_manager/DefaultLoadingScreen.tscn")
 ## The animation every transition plays by default, on the built-in player and on a custom one
 ## alike. A player set through [method set_animation_player] takes over the whole transition
@@ -237,12 +237,21 @@ func _get_final_options(initial_options: Dictionary) -> Dictionary:
 ## [br][br]
 ## Track it with [signal background_load_progress] and [signal background_load_finished], or
 ## poll [method get_load_progress] and [method is_scene_ready].
-func preload_scene(path: String, cache_mode: int = ResourceLoader.CACHE_MODE_IGNORE) -> void:
+func preload_scene(
+	path: String,
+	cache_mode: int = ResourceLoader.CACHE_MODE_IGNORE,
+	multithreaded: bool = true,
+) -> void:
 	if _ready_scenes.has(path) or _pending_loads.has(path):
 		return
 	_discarded_loads.erase(path)
 	_failed_loads.erase(path)
-	var error := ResourceLoader.load_threaded_request(path, "PackedScene", false, cache_mode)
+	var error := ResourceLoader.load_threaded_request(
+		path,
+		"PackedScene",
+		multithreaded,
+		cache_mode,
+	)
 	if error != OK:
 		push_error("SceneManager: could not start loading %s (error %d)" % [path, error])
 		_failed_loads[path] = true
@@ -354,11 +363,14 @@ func _resolve_scene(path: Variant, options: Dictionary) -> PackedScene:
 		# A blocking load cannot animate anything, so it never gets a loading screen.
 		if not _should_load_in_background(options):
 			return ResourceLoader.load(path, "PackedScene", options["cache_mode"])
-		preload_scene(path, options["cache_mode"])
+		preload_scene(path, options["cache_mode"], options["multithreaded_preload"])
 		if not _pending_loads.has(path):
 			return null
 
-	var loading_screen := _show_loading_screen(options["loading_screen"])
+	var loading_screen := _show_loading_screen(
+		options["use_loading_screen"],
+		options["loading_screen"],
+	)
 	var min_loading_time: float = options["min_loading_time"]
 	var started := Time.get_ticks_msec()
 	# The bar tracks whichever is slower, the real load or the minimum time, so a scene that
@@ -385,20 +397,14 @@ func _should_load_in_background(options: Dictionary) -> bool:
 	# the main thread, so asking for either implies background loading.
 	return (
 		options["background_loading"] or options["min_loading_time"] > 0.0
-		or _wants_loading_screen(options["loading_screen"])
+		or options["use_loading_screen"]
 	)
 
 
-func _wants_loading_screen(loading_screen: Variant) -> bool:
-	if loading_screen is bool:
-		return loading_screen
-	return loading_screen != null
-
-
-func _show_loading_screen(loading_screen: Variant) -> Node:
-	if not _wants_loading_screen(loading_screen):
+func _show_loading_screen(use_loading_screen: bool, loading_screen: Variant = null) -> Node:
+	if not use_loading_screen:
 		return null
-	if loading_screen is bool:
+	if use_loading_screen and loading_screen == null:
 		loading_screen = DEFAULT_LOADING_SCREEN
 	assert(loading_screen is PackedScene, "loading_screen must be a PackedScene, true, or null")
 	var instance = loading_screen.instantiate()
